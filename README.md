@@ -4,246 +4,173 @@
 
 [![CI](https://github.com/vtooooooo/DonorNote/actions/workflows/ci.yml/badge.svg)](https://github.com/vtooooooo/DonorNote/actions/workflows/ci.yml)
 
-DonorNote is a small, production-style AI-enabled business application for a university advancement office. Gift officers write
-free-text **contact reports** after they talk with alumni and donors. This tool turns each note into a
-structured, validated record (interests, school, class year, sentiment, gift signal, next step,
-follow-up date, sensitivity flag). It holds anything risky for a **human reviewer**, and saves only
-approved records to a database with an append-only audit log.
+DonorNote turns a gift officer's free-text notes about alumni and donors into clean, structured
+records. It removes personal details before any AI sees the text, and it lets a person approve every
+record before it is saved.
 
-> **All data in this repository is synthetic.** The 52 contact reports, names and contact details were
-> written for this project. They are not real people or real Yale records. See [`data/README.md`](data/README.md).
+> **Synthetic data, production-style build.** All 52 notes, names, emails and IDs in this repo are
+> made up. DonorNote is built the way a small internal tool would be shipped (Docker, CI, Postgres,
+> config through environment variables), but it has **not** been used in production or with real donor data.
 
-## Why it exists
+## The problem it solves
 
-Contact reports are where relationship knowledge lives. In free text, though, they are hard to report
-on, easy to miss follow-ups in, and risky to share, because they contain personal details. The goal is to
-show how an advancement systems team could add AI to this workflow **responsibly**:
+After every conversation with an alum or donor, a gift officer writes a **contact report**: who
+they met, what the person cares about, whether they might give, and what happens next. These notes
+hold an advancement office's relationship knowledge, but as free text they cause three problems:
 
-- **Privacy first.** Names, emails, phone numbers and street addresses are redacted *before* any engine
-  sees the text, so nothing identifying is sent to an API.
-- **Constituent ID, kept apart.** An optional CRM identifier (format `CON-` plus 4 to 8 digits; all IDs
-  in this repo are synthetic) travels in its own validated field. It is stored on the record, shown to
-  reviewers, exported to CSV and synced to Airtable. It is never put in the text sent to an AI engine
-  and never written to logs or the audit log. If an officer types an ID into the note itself, it is
-  redacted there.
-- **Validated output.** Every engine must return the same Pydantic schema with controlled vocabularies.
-  Invalid output is never saved.
-- **Human oversight.** Records are held for review when confidence is low, the note is sensitive
-  (bereavement, health, hardship, do-not-contact), the donor is gift-ready, or a next step has no date.
-- **Auditability.** Approvals, edits and rejections are written to an append-only SQLite audit log.
-  Database triggers block updates and deletes.
+1. **They're hard to report on.** "She lit up talking about financial aid" doesn't show up in a dashboard.
+2. **Follow-ups get lost.** "Follow up in two weeks" sits buried in a paragraph.
+3. **They're risky to share.** They contain names, emails, phone numbers and sensitive life events.
+
+DonorNote extracts the fields an office actually uses (interests, school, class year, sentiment,
+gift signal, next step, follow-up date, sensitivity flag). It protects privacy along the way and keeps
+a human in charge of what gets saved.
 
 ## Architecture
 
-This is a **production-style** demo. It is built the way a small internal tool would be shipped,
-with containerization, CI, environment-based config, structured logs and a real database option.
-It has **not** been run in production or used with real constituent data.
-
 ```mermaid
 flowchart LR
-    subgraph App["Streamlit app (Docker container)"]
-        A[Gift officer note] --> B[Redact PII]
+    subgraph App["DonorNote (Streamlit app in Docker)"]
+        A[Gift officer note] --> B[Redact personal details]
         ID[Constituent ID<br/>e.g. CON-1042] -.->|separate field,<br/>never sent to AI| H
-        B --> C{Engine}
+        B --> C{Extraction engine}
         C -->|default, free| D[Rules engine]
-        C -->|optional, API key| E[Claude API<br/>structured output]
-        D --> F[Pydantic validation]
+        C -->|optional, API key| E[Claude API]
+        D --> F[Validate against schema]
         E --> F
         F --> G{Review rules}
-        G -->|flagged| H[Human review queue<br/>edit / approve / reject]
-        G -->|clean| I[Reviewer bulk-approve]
+        G -->|risky or unclear| H[Human review queue<br/>edit / approve / reject]
+        G -->|clean| I[Reviewer approves]
     end
-    H --> J[(SQLite or Postgres<br/>records + append-only audit log)]
+    H --> J[(SQLite or Postgres)]
     I --> J
-    J -->|optional, env vars| K[Airtable base<br/>upsert, retries]
+    J -->|optional| K[Airtable]
     J --> L[CSV export]
-    App -. JSON logs .-> M[stdout / log collector]
 ```
 
-| Layer | Choice | Why |
+**Stack:** Python, Streamlit, Pydantic, SQLAlchemy (SQLite or Postgres), the Claude API (optional),
+the Airtable API (optional), Docker and docker-compose, and GitHub Actions CI (lint, tests against
+Postgres on Python 3.11 to 3.13, Docker smoke test).
+
+A record goes to the **review queue** when the engine is unsure, the note is sensitive (bereavement,
+illness, hardship, a do-not-contact request), the donor seems ready to give, a next step has no date,
+or the note mentions a follow-up or a gift but the matching field came back empty.
+
+## Database design
+
+```mermaid
+erDiagram
+    contact_reports ||--o{ audit_log : "report_id"
+    contact_reports {
+        string report_id PK
+        string constituent_id "optional, CON-1042"
+        string meeting_date
+        string officer
+        text   redacted_note "never the raw note"
+        string interests
+        string school
+        int    class_year
+        string sentiment
+        string gift_signal
+        string next_step
+        string follow_up_date
+        bool   sensitive
+        text   summary
+        string engine "rules or claude"
+        string approved_by
+        string approved_at
+        string airtable_record_id
+    }
+    audit_log {
+        int    id PK
+        string at
+        string report_id
+        string reviewer
+        string action "approved, rejected, synced"
+        text   detail "which fields were edited"
+    }
+```
+
+- **contact_reports** holds only approved records, and only the redacted note text.
+- **audit_log** records every approval, edit, rejection and sync, linked by `report_id`. It is
+  **append-only**: database triggers on both SQLite and Postgres block any update or delete, even from
+  direct SQL.
+- Existing databases are upgraded automatically on startup when a column is added.
+
+## How people use it, and why it helps
+
+| Who | What they do | Benefit |
 |---|---|---|
-| UI | Streamlit | Fast internal tools that non-technical staff can use |
-| Validation | Pydantic v2 | One schema shared by every engine, the UI and the database |
-| AI (optional) | Claude API, structured outputs | Output is parsed directly into the schema. Refusals and errors become review items. |
-| Storage | SQLAlchemy Core, SQLite or Postgres | SQLite needs zero setup. Postgres is for a shared deployment. The audit log is append-only on both, enforced by database triggers. |
-| Integration (optional) | Airtable REST API via httpx | Idempotent upsert on "Report ID", batches of 10, backoff on 429 and 5xx errors |
-| Config | Environment variables only | No secrets in code. See [`.env.example`](.env.example). |
-| Observability | JSON logs to stdout | Logs carry ids, counts and latency, never note text or personal data |
-| Packaging | Docker and docker-compose | Non-root user, health check, Postgres service |
-| CI | GitHub Actions | Ruff lint, pytest on Python 3.11 to 3.13 against a real Postgres service, then a Docker build and health check |
+| **Gift officer** | Pastes a note and, optionally, a constituent ID | No more filling in CRM fields by hand. Follow-up dates are pulled out automatically. |
+| **Reviewer** (prospect research or advancement services) | Works through the review queue, fixes any field, then approves or rejects | Their time goes to the records that need a person, and every decision is logged. |
+| **Manager** | Downloads approved records as CSV or views them in Airtable | Sees interests, gift readiness and overdue follow-ups across the portfolio. |
+| **University** | Runs it free with rules, or adds AI with an API key | Donor privacy is protected, there's an audit trail, and AI is optional rather than required. |
 
-## Run it
+## How redaction works
 
-**Local, free mode (SQLite):**
+Redaction runs **before** any engine sees the note, so nothing identifying is sent to an AI service
+or stored in the database.
 
-```bash
-pip install -r requirements-dev.txt
-streamlit run app.py
-pytest -q                                   # Postgres tests run too if TEST_DATABASE_URL is set
-python scripts/evaluate.py --engine rules
+| Found in the note | Replaced with | How it is detected |
+|---|---|---|
+| Email address | `[EMAIL]` | Email pattern |
+| Phone number | `[PHONE]` | US phone formats |
+| Street address | `[ADDRESS]` | House number plus Street, Ave, Road and similar |
+| The constituent's name | `[NAME]` | The name typed in the name box: full name and each part |
+| Constituent ID typed into the note | `[CONSTITUENT_ID]` | `CON-` plus 4 to 8 digits |
+
+Example:
+
+```
+Before: Met Jane Doe (CON-1042) at 42 Elm Street. Jane's email is jdoe@example.com, phone 203-555-0199. Her husband Tom joined us.
+After:  Met [NAME] ([CONSTITUENT_ID]) at [ADDRESS]. [NAME]'s email is [EMAIL], phone [PHONE]. Her husband Tom joined us.
 ```
 
-**Full stack with Docker (app + Postgres):**
+**Limits, honestly:** Redaction only knows the names typed into the name box. Other people mentioned
+in the note ("Tom" above), nicknames and unusual address or phone formats can slip through. A real
+deployment would add a named-entity model and pull family names from the CRM.
 
-```bash
-cp .env.example .env        # optional; add keys here, never commit .env
-docker compose up --build   # open http://localhost:8501
-```
-
-**Free hosted demo (rules-only):** Deploy on [Streamlit Community Cloud](https://streamlit.io/cloud)
-from the public GitHub repo, with `app.py` as the main file. Leave the secrets empty and it runs in
-free rules mode on a temporary SQLite file, which resets whenever the app restarts. Never add an API
-key to a public demo.
-
-**Optional integrations** are switched on by environment variables:
-
-| Variable | Effect |
-|---|---|
-| `DATABASE_URL` | Any SQLAlchemy URL, for example `postgresql+psycopg://user:pass@host:5432/db`. The default is a local SQLite file. |
-| `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` | Adds the Claude engine. The default model is `claude-opus-5-5` at low effort. |
-| `AIRTABLE_TOKEN`, `AIRTABLE_BASE_ID`, `AIRTABLE_TABLE` | Adds a "Sync to Airtable" button and `python -m contact_assistant.airtable_sync`. |
-| `REVIEW_THRESHOLD`, `LOG_LEVEL`, `LOG_JSON` | Review policy and logging |
-
-For Airtable, create a table named `Contact Reports` with these fields: Report ID (text), Constituent ID (text), Meeting Date
-(date), Gift Officer (text), Interests (multiple select), School (single select), Class Year (number),
-Sentiment, Gift Signal and Next Step (single select), Follow-up Date (date), Sensitive (checkbox),
-Summary (long text), Approved By (text), Engine (text).
-
-## What has been verified
-
-**Verified in development:**
-- 41 tests pass (40 when no Postgres is available). They cover redaction, dates, rules, schema validation, config, the logging privacy
-  check, the Claude engine with a mocked client, and the Airtable client against a mocked HTTP API
-  (request shape, batching, retries, no retry on 4xx, idempotency). They also run the Store against
-  both SQLite and a real Postgres 16 instance, plus a headless UI test.
-- `ruff check` passes, and the workflow file passes `actionlint`.
-- The Docker image builds. `docker compose` starts the app with Postgres, the container health
-  check reports healthy, and a record processed inside the container was saved to Postgres.
-- The GitHub Actions workflow passed on its first run: lint, tests on Python 3.11, 3.12 and 3.13
-  against Postgres, and the Docker build and health check.
-- The Claude engine ran against the real API on all 52 notes (results below).
-
-**Not yet tested** (see the checklist below): the live Airtable sync against a real base and the
-hosted Streamlit Cloud deploy.
-
-## Launch checklist
-
-- [x] Push to GitHub and confirm the CI workflow passes on the first run.
-- [ ] Deploy the rules-only demo on Streamlit Community Cloud and check that the link loads.
-- [ ] Optional: create the Airtable table above, set the three `AIRTABLE_*` variables locally, approve a
-      few records, click Sync, and confirm that they appear and that a second sync creates no duplicates.
-- [x] Optional: set `ANTHROPIC_API_KEY`, run `python scripts/evaluate.py --engine claude`, and fill in
-      the Claude table below.
+The **constituent ID** is kept separate on purpose. It is stored with the record, shown to
+reviewers, exported and synced, so you can tell whose record it is. It is never sent to an AI engine
+and never written to logs.
 
 ## Results (synthetic data)
 
-The gold labels were written by hand. The dataset has three splits:
+Both engines were scored against 52 hand-labeled notes. The 12 "hard" notes use indirect phrasing
+and were written after the rules were frozen.
 
-- **dev (20):** notes used while writing the rules.
-- **test (20):** written alongside the dev notes by the same author. This is in-distribution, so the
-  rules' scores here are optimistic.
-- **hard (12):** written *after* the rules were frozen, with indirect phrasing ("she hinted she'd like
-  to do something for the team", "draft something she can show her accountant"). The rules were not
-  changed after seeing these notes.
+| | Rules (free) | Claude (about $0.55 per run) |
+|---|---|---|
+| Notes fully correct, familiar phrasing (40) | 36 | 32 |
+| Notes fully correct, indirect phrasing (12) | 1 | 2 |
+| Gift-signal accuracy, indirect phrasing | 33% | 83% |
+| Wrong records that skipped human review (all 52) | 0 | 2 |
 
-**Rules engine** (from [`results/metrics_rules.json`](results/metrics_rules.json)):
+**What it means:** Free rules handle familiar phrasing well. Claude reads indirect language far
+better, but it still makes mistakes. Human review stays essential either way. The Claude run came
+before a later tightening of the review rules and has not been re-measured since. Full tables,
+methods and caveats are in [docs/DETAILS.md](docs/DETAILS.md).
 
-| Metric | dev | test | hard |
-|---|---|---|---|
-| Reports with every field correct | 19 / 20 | 17 / 20 | 1 / 12 |
-| Gift-signal accuracy | 100% | 100% | 33% |
-| Next-step accuracy | 100% | 100% | 58% |
-| Sentiment accuracy | 95% | 90% | 17% |
-| Interests F1 | 1.00 | 0.98 | 0.40 |
-| Sensitive-note recall | 100% | 100% | 33% |
-| Routed to human review | 15 | 16 | 12 |
-| Errors that skipped human review | 0 | 0 | 0 |
+## Run it
 
-**What this shows:** Keyword rules are nearly perfect on phrasing they were written for, and they break
-down on natural, indirect language. In every split, the review rules held all imperfect records for a
-person, so no wrong record went straight to the database. The catch is that on the hard split all 12
-records went to review. With rules alone, the reviewer does most of the work on real-world notes.
+```bash
+pip install -r requirements-dev.txt
+streamlit run app.py                 # free rules mode, SQLite
+pytest -q                            # test suite
+docker compose up --build            # full stack with Postgres at http://localhost:8501
+```
 
-**Claude engine** (`claude-opus-5-5` at low effort, from [`results/metrics_claude.json`](results/metrics_claude.json)):
-
-| Metric | dev | test | hard |
-|---|---|---|---|
-| Reports with every field correct | 17 / 20 | 15 / 20 | 2 / 12 |
-| Gift-signal accuracy | 100% | 95% | 83% |
-| Next-step accuracy | 100% | 100% | 83% |
-| Sentiment accuracy | 95% | 90% | 83% |
-| Interests F1 | 0.98 | 0.96 | 0.96 |
-| Sensitive-note recall | 100% | 100% | 100% |
-| Routed to human review | 14 | 14 | 10 |
-| Errors that skipped human review | 0 | 0 | **2** |
-
-> **Note:** These Claude numbers come from a run made *before* the 2026-12-20 review-policy update
-> described below. That update added a `mentoring` interest, which relabeled one dev note, and new
-> cue-gap review rules that apply to both engines. The Claude dev interests score and every Claude
-> "routed to review" and "skipped review" count may differ on a re-run. They have not been re-measured.
-
-One run of all 52 notes made 52 API calls, used 102,483 input and 7,280 output tokens, and took 91
-seconds. It cost about **$0.55** in API credit (measured from the account balance).
-
-**Rules vs. Claude, honestly:**
-- **Phrasing the rules were written for (dev and test):** the free rules engine is as good or better,
-  with 36/40 fully correct for rules and 32/40 for Claude.
-- **Indirect phrasing (hard split):** Claude reads it far better at the field level. Gift signal is
-  83% vs 33%, sentiment 83% vs 17%, and interests F1 0.96 vs 0.40. But it was fully correct on only
-  2 of 12 notes, because one or two fields per note were still off.
-- **Review routing:** Claude sent fewer hard notes to review (10 vs 12). Two of the records it let
-  through had errors, while the rules engine sent every imperfect record to a person. A more fluent
-  model does not remove the need for review. It makes a tuned review policy *more* important.
-
-A sensible next step would be to tighten the review rules for Claude mode, for example by always
-reviewing gift signals and sensitive flags, or by combining both engines and flagging disagreements.
-This has not been built or measured.
-
-## Change log: stricter review (2026-12-20)
-
-A note typed into the live app ("...may revisit a gift next spring. Follow up in March.") came
-back from the rules engine with an empty gift signal, next step and follow-up date, and **no review
-flag**. That is the worst failure for this tool: a wrong record that looks clean. The fixes:
-
-- **Cue-gap review rules (all engines):** if a note contains follow-up language, gift language
-  (gift, give, donate, pledge, revisit) or vague timing ("next spring") but the matching field is
-  empty, the record goes to a person.
-- **New rules:** "follow up in March" resolves to the 1st of that month, there is a new `mentoring`
-  interest, and soft phrases like "may revisit a gift" count as exploratory.
-- These were written from the live note and the dev split only. No rule was tuned on the test or
-  hard notes. On a re-run, field accuracy was unchanged on every split, and review load rose
-  (dev 13 to 15, test 15 to 16, hard stayed at 12). The live note has a regression test in
-  `tests/test_cue_gaps.py`.
+To enable Claude, set `ANTHROPIC_API_KEY` (never commit it). For Airtable, set `AIRTABLE_TOKEN` and
+`AIRTABLE_BASE_ID`. All settings are listed in [docs/DETAILS.md](docs/DETAILS.md#configuration).
 
 ## Limitations
 
-- Synthetic notes written by one person do not capture the range of real gift-officer writing.
-- The rules engine's confidence score is a simple count of matched cues, not a calibrated probability.
-- Redaction relies on patterns and the known constituent name. It can miss nicknames or family names
-  that are not in the record ("Tom" for "Thomas").
-- This is not connected to a real CRM (such as Blackbaud CRM or Salesforce). CSV export and the
-  optional Airtable sync are the integration points.
-- The Streamlit app has no login of its own. A real deployment would sit behind the university's
-  single sign-on.
+- The notes were written by one person, so they don't capture the range of real gift-officer writing.
+- Redaction is pattern-based and can miss names that weren't typed into the name box.
+- There's no login. A real deployment would sit behind the university's single sign-on.
+- It isn't connected to a real CRM. CSV export and the optional Airtable sync are the integration points.
+- The live Airtable sync and a hosted demo haven't been tested yet. See the
+  [launch checklist](docs/DETAILS.md#launch-checklist).
 
-## Project layout
-
-```
-app.py                         Streamlit UI: process, review queue, approved records, evaluation
-contact_assistant/
-  config.py                    settings from environment variables
-  logging_setup.py             JSON structured logging
-  schema.py                    Pydantic models and controlled vocabularies
-  redact.py                    PII redaction
-  rules_engine.py              free extraction engine
-  claude_engine.py             optional Claude engine (structured outputs)
-  dates.py                     follow-up date resolution
-  pipeline.py                  redact -> extract -> validate -> review routing
-  store.py                     SQLite/Postgres storage, append-only audit log
-  airtable_sync.py             optional Airtable upsert with retries
-scripts/build_dataset.py       synthetic notes and hand-written gold labels
-scripts/evaluate.py            per-field accuracy, F1, review routing
-docs/requirements.md           business and functional requirements, test plan
-tests/                         pytest suite
-Dockerfile, docker-compose.yml, .github/workflows/ci.yml, .env.example
-```
+More detail: [technical details, full results and change log](docs/DETAILS.md) ·
+[requirements and test plan](docs/requirements.md) · [about the synthetic data](data/README.md)
