@@ -2,7 +2,7 @@
 
 **Advancement Contact Report Assistant**
 
-[![CI](https://github.com/vtooooooo/donornote/actions/workflows/ci.yml/badge.svg)](https://github.com/vtooooooo/donornote/actions/workflows/ci.yml)
+[![CI](https://github.com/vtooooooo/DonorNote/actions/workflows/ci.yml/badge.svg)](https://github.com/vtooooooo/DonorNote/actions/workflows/ci.yml)
 
 DonorNote is a small, production-style AI-enabled business application for a university advancement office. Gift officers write
 free-text **contact reports** after they talk with alumni and donors. This tool turns each note into a
@@ -116,8 +116,10 @@ Summary (long text), Approved By (text), Engine (text).
 - The GitHub Actions workflow passed on its first run: lint, tests on Python 3.11, 3.12 and 3.13
   against Postgres, and the Docker build and health check.
 
-**Not yet tested** (see the checklist below): the live Airtable sync against a real base, the
-hosted Streamlit Cloud deploy, and the Claude engine against the real API.
+- The Claude engine ran against the real API on all 52 notes (results below).
+
+**Not yet tested** (see the checklist below): the live Airtable sync against a real base and the
+hosted Streamlit Cloud deploy.
 
 ## Launch checklist
 
@@ -125,7 +127,7 @@ hosted Streamlit Cloud deploy, and the Claude engine against the real API.
 - [ ] Deploy the rules-only demo on Streamlit Community Cloud and check that the link loads.
 - [ ] Optional: create the Airtable table above, set the three `AIRTABLE_*` variables locally, approve a
       few records, click Sync, and confirm that they appear and that a second sync creates no duplicates.
-- [ ] Optional: set `ANTHROPIC_API_KEY`, run `python scripts/evaluate.py --engine claude`, and fill in
+- [x] Optional: set `ANTHROPIC_API_KEY`, run `python scripts/evaluate.py --engine claude`, and fill in
       the Claude table below.
 
 ## Results (synthetic data)
@@ -156,14 +158,35 @@ down on natural, indirect language. In every split, the review rules held all im
 person, so no wrong record went straight to the database. The catch is that on the hard split all 12
 records went to review. With rules alone, the reviewer does most of the work on real-world notes.
 
-**Claude engine:** _TODO. Run `python scripts/evaluate.py --engine claude` and fill in this table from
-`results/metrics_claude.json`. No Claude numbers are reported until that run happens._
+**Claude engine** (`claude-opus-5-5` at low effort, from [`results/metrics_claude.json`](results/metrics_claude.json)):
 
 | Metric | dev | test | hard |
 |---|---|---|---|
-| Reports with every field correct | TODO | TODO | TODO |
-| Gift-signal accuracy | TODO | TODO | TODO |
-| Errors that skipped human review | TODO | TODO | TODO |
+| Reports with every field correct | 17 / 20 | 15 / 20 | 2 / 12 |
+| Gift-signal accuracy | 100% | 95% | 83% |
+| Next-step accuracy | 100% | 100% | 83% |
+| Sentiment accuracy | 95% | 90% | 83% |
+| Interests F1 | 0.98 | 0.96 | 0.96 |
+| Sensitive-note recall | 100% | 100% | 100% |
+| Routed to human review | 14 | 14 | 10 |
+| Errors that skipped human review | 0 | 0 | **2** |
+
+One run of all 52 notes made 52 API calls, used 102,483 input and 7,280 output tokens, and took 91
+seconds. It cost about **$0.55** in API credit (measured from the account balance).
+
+**Rules vs. Claude, honestly:**
+- **Phrasing the rules were written for (dev and test):** the free rules engine is as good or better,
+  with 36/40 fully correct for rules and 32/40 for Claude.
+- **Indirect phrasing (hard split):** Claude reads it far better at the field level. Gift signal is
+  83% vs 33%, sentiment 83% vs 17%, and interests F1 0.96 vs 0.40. But it was fully correct on only
+  2 of 12 notes, because one or two fields per note were still off.
+- **Review routing:** Claude sent fewer hard notes to review (10 vs 12). Two of the records it let
+  through had errors, while the rules engine sent every imperfect record to a person. A more fluent
+  model does not remove the need for review. It makes a tuned review policy *more* important.
+
+A sensible next step would be to tighten the review rules for Claude mode, for example by always
+reviewing gift signals and sensitive flags, or by combining both engines and flagging disagreements.
+This has not been built or measured.
 
 ## Limitations
 

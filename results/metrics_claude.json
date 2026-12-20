@@ -1,0 +1,70 @@
+{
+  "engine": "claude",
+  "data": "synthetic (see data/README.md)",
+  "splits": {
+    "dev": {
+      "reports": 20,
+      "field_accuracy": {
+        "interests": 0.95,
+        "school": 1.0,
+        "class_year": 1.0,
+        "sentiment": 0.95,
+        "gift_signal": 1.0,
+        "next_step": 1.0,
+        "follow_up_date": 0.95,
+        "sensitive": 1.0
+      },
+      "interests_f1": 0.98,
+      "reports_fully_correct": 17,
+      "routed_to_human_review": 14,
+      "sensitive_recall": 1.0,
+      "errors_that_skipped_review": 0,
+      "extraction_failures": 0
+    },
+    "test": {
+      "reports": 20,
+      "field_accuracy": {
+        "interests": 0.9,
+        "school": 1.0,
+        "class_year": 1.0,
+        "sentiment": 0.9,
+        "gift_signal": 0.95,
+        "next_step": 1.0,
+        "follow_up_date": 0.95,
+        "sensitive": 1.0
+      },
+      "interests_f1": 0.955,
+      "reports_fully_correct": 15,
+      "routed_to_human_review": 14,
+      "sensitive_recall": 1.0,
+      "errors_that_skipped_review": 0,
+      "extraction_failures": 0
+    },
+    "hard": {
+      "reports": 12,
+      "field_accuracy": {
+        "interests": 0.917,
+        "school": 0.917,
+        "class_year": 1.0,
+        "sentiment": 0.833,
+        "gift_signal": 0.833,
+        "next_step": 0.833,
+        "follow_up_date": 0.917,
+        "sensitive": 0.917
+      },
+      "interests_f1": 0.96,
+      "reports_fully_correct": 2,
+      "routed_to_human_review": 10,
+      "sensitive_recall": 1.0,
+      "errors_that_skipped_review": 2,
+      "extraction_failures": 0
+    }
+  },
+  "model": "claude-opus-5-5",
+  "usage": {
+    "input_tokens": 102483,
+    "output_tokens": 7280,
+    "calls": 52
+  },
+  "seconds": 90.9
+}
