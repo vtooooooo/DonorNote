@@ -111,13 +111,15 @@ Summary (long text), Approved By (text), Engine (text).
 - `ruff check` passes, and the workflow file passes `actionlint`.
 - The Docker image builds. `docker compose` starts the app with Postgres, the container health
   check reports healthy, and a record processed inside the container was saved to Postgres.
+- The GitHub Actions workflow passed on its first run: lint, tests on Python 3.11, 3.12 and 3.13
+  against Postgres, and the Docker build and health check.
 
 **Not yet tested** (see the checklist below): the live Airtable sync against a real base, the
-GitHub Actions run itself, the hosted Streamlit Cloud deploy, and the Claude engine against the real API.
+hosted Streamlit Cloud deploy, and the Claude engine against the real API.
 
 ## Launch checklist
 
-- [ ] Push to GitHub and confirm the CI workflow passes on the first run.
+- [x] Push to GitHub and confirm the CI workflow passes on the first run.
 - [ ] Deploy the rules-only demo on Streamlit Community Cloud and check that the link loads.
 - [ ] Optional: create the Airtable table above, set the three `AIRTABLE_*` variables locally, approve a
       few records, click Sync, and confirm that they appear and that a second sync creates no duplicates.
