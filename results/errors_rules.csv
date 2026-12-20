@@ -1,0 +1,44 @@
+report_id,field,predicted,gold
+CR-003,sentiment,positive,neutral
+CR-026,sentiment,positive,neutral
+CR-031,sentiment,neutral,positive
+CR-035,interests,['medicine_health'],"['medicine_health', 'research']"
+CR-041,interests,[],['athletics']
+CR-041,sentiment,neutral,positive
+CR-041,gift_signal,none,exploratory
+CR-041,next_step,none,meeting
+CR-042,school,,Yale College
+CR-042,sentiment,positive,neutral
+CR-043,interests,[],['financial_aid']
+CR-043,sentiment,neutral,positive
+CR-043,gift_signal,none,ready
+CR-043,next_step,none,proposal
+CR-043,follow_up_date,,2026-06-30
+CR-044,interests,['medicine_health'],"['medicine_health', 'research']"
+CR-044,school,,School of Medicine
+CR-044,sentiment,neutral,positive
+CR-044,gift_signal,none,exploratory
+CR-044,follow_up_date,,2026-05-28
+CR-045,sensitive,False,True
+CR-046,interests,[],['entrepreneurship']
+CR-046,sentiment,neutral,positive
+CR-046,gift_signal,none,ready
+CR-046,next_step,none,proposal
+CR-046,follow_up_date,,2026-05-22
+CR-047,sentiment,neutral,positive
+CR-047,gift_signal,none,declined
+CR-048,sentiment,neutral,negative
+CR-048,sensitive,False,True
+CR-049,interests,[],"['financial_aid', 'sustainability']"
+CR-049,school,,School of the Environment
+CR-049,sentiment,neutral,positive
+CR-049,gift_signal,none,exploratory
+CR-049,next_step,none,stewardship_call
+CR-050,interests,['reunion_events'],"['arts', 'reunion_events']"
+CR-050,sentiment,neutral,positive
+CR-050,gift_signal,none,ready
+CR-050,follow_up_date,,2026-05-19
+CR-051,interests,[],"['financial_aid', 'global_programs']"
+CR-051,sentiment,neutral,positive
+CR-051,gift_signal,none,ready
+CR-051,next_step,none,meeting

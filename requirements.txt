@@ -1,0 +1,5 @@
+pydantic>=2.6
+streamlit>=1.35
+pandas>=2.0
+anthropic>=2.0   # only needed for the optional Claude mode
+pytest>=8.0
