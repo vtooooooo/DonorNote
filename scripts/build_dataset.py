@@ -198,6 +198,7 @@ def main(out: Path) -> None:
                 follow = (date.fromisoformat(r["meeting_date"]) + timedelta(days=int(follow[1:]))).isoformat()
             g["follow_up_date"] = follow
             row = dict(report_id=f"CR-{i:03d}", split="dev" if i <= 20 else "test" if i <= 40 else "hard",
+                       constituent_id=f"CON-{1000 + i}",  # synthetic CRM ids
                        constituent_name=r["constituent_name"], meeting_date=r["meeting_date"],
                        officer=r["officer"], note=r["note"], gold=g)
             f.write(json.dumps(row) + "\n")

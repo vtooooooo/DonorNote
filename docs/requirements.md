@@ -26,6 +26,7 @@
 | FR-10 | Enable the Claude engine only when an API key is present. Never store the key in the repo. | `config.py`, `claude_engine.py`, `.gitignore` | `test_config_logging.py`, `test_app.py` |
 | FR-11 | Store records in SQLite or Postgres, chosen by `DATABASE_URL`, with the same append-only audit guarantees on both. | `store.py` | `test_store_approve_reject_and_append_only_audit[sqlite/postgres]` |
 | FR-12 | Optionally upsert approved records to Airtable, retrying rate limits and server errors without creating duplicates. | `airtable_sync.py` | `test_airtable.py` (mocked HTTP), live test pending |
+| FR-14 | Accept an optional Constituent ID (`CON-` plus 4 to 8 digits), store, display, export and sync it, and never send it to an AI engine or write it to logs. Migrate existing databases to add the column. | `schema.py`, `store.py`, `app.py`, `airtable_sync.py`, `redact.py` | `test_constituent_id.py` |
 | FR-13 | Emit structured JSON logs that contain no note text or personal data. | `logging_setup.py`, `pipeline.py` | `test_logs_are_json_and_contain_no_note_text` |
 
 ## Non-functional requirements

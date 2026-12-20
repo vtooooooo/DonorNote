@@ -10,7 +10,7 @@ import io
 import json
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, Integer, MetaData, String, Table, Text, create_engine, event, insert, select, text
+from sqlalchemy import Column, Integer, MetaData, String, Table, Text, create_engine, event, insert, inspect, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Engine
@@ -24,6 +24,7 @@ metadata = MetaData()
 contact_reports = Table(
     "contact_reports", metadata,
     Column("report_id", String(64), primary_key=True),
+    Column("constituent_id", String(16), index=True),
     Column("meeting_date", String(10), nullable=False),
     Column("officer", String(128), nullable=False),
     Column("redacted_note", Text, nullable=False),
@@ -81,10 +82,19 @@ class Store:
             def _fk_on(dbapi_conn, _):  # noqa: ANN001
                 dbapi_conn.execute("PRAGMA journal_mode=WAL")
         metadata.create_all(self.engine)
+        self._migrate()
         with self.engine.begin() as conn:
             for stmt in SQLITE_TRIGGERS if self.backend == "sqlite" else POSTGRES_TRIGGERS:
                 conn.execute(text(stmt))
         log.info("store ready", extra={"backend": self.backend})
+
+    def _migrate(self) -> None:
+        """Add columns introduced after a database was first created (works on SQLite and Postgres)."""
+        existing = {c["name"] for c in inspect(self.engine).get_columns("contact_reports")}
+        with self.engine.begin() as conn:
+            if "constituent_id" not in existing:
+                conn.execute(text("ALTER TABLE contact_reports ADD COLUMN constituent_id VARCHAR(16)"))
+                log.info("migration applied", extra={"migration": "add constituent_id"})
 
     # -- writes -----------------------------------------------------------------
     def _log(self, conn, report_id: str, reviewer: str, action: str, detail: dict | None = None) -> None:
@@ -92,9 +102,10 @@ class Store:
                                               detail=json.dumps(detail, default=str) if detail else None))
 
     def approve(self, report_id: str, meeting_date: str, officer: str, redacted_note: str, engine: str,
-                x: ContactReportExtraction, reviewer: str, edited_fields: list[str] | None = None) -> None:
+                x: ContactReportExtraction, reviewer: str, edited_fields: list[str] | None = None,
+                constituent_id: str | None = None) -> None:
         x = ContactReportExtraction.model_validate(x.model_dump())  # re-validate after reviewer edits
-        row = dict(report_id=report_id, meeting_date=meeting_date, officer=officer, redacted_note=redacted_note,
+        row = dict(report_id=report_id, constituent_id=constituent_id, meeting_date=meeting_date, officer=officer, redacted_note=redacted_note,
                    engine=engine, interests=json.dumps(x.interests), school=x.school, class_year=x.class_year,
                    sentiment=x.sentiment, gift_signal=x.gift_signal, next_step=x.next_step,
                    follow_up_date=x.follow_up_date.isoformat() if x.follow_up_date else None,

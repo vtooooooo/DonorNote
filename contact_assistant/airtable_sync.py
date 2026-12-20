@@ -32,6 +32,7 @@ def to_fields(row: dict) -> dict:
     """Map a database row to Airtable field names. Create these columns in the table."""
     fields = {
         "Report ID": row["report_id"],
+        "Constituent ID": row.get("constituent_id"),
         "Meeting Date": row["meeting_date"],
         "Gift Officer": row["officer"],
         "Interests": json.loads(row["interests"]) if isinstance(row["interests"], str) else row["interests"],

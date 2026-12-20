@@ -48,7 +48,7 @@ def main() -> None:
     start = time.time()
     for row in rows:
         gold = row["gold"]
-        report = ContactReport(**{k: row[k] for k in ("report_id", "constituent_name", "meeting_date", "officer", "note")})
+        report = ContactReport(**{k: row[k] for k in ("report_id", "constituent_id", "constituent_name", "meeting_date", "officer", "note")})
         res = process(report, engine=args.engine, claude=claude)
         s = per_split.setdefault(row["split"], {"n": 0, "correct": {f: 0 for f in FIELDS}, "tp": 0, "fp": 0, "fn": 0,
                                                  "all_fields_correct": 0, "routed_to_review": 0, "failed": 0,

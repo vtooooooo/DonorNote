@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+from pydantic import ValidationError
 
 from contact_assistant.airtable_sync import AirtableSyncError, sync_unsynced
 from contact_assistant.config import load_settings
@@ -66,23 +67,30 @@ with tab_in:
     if st.button(f"Process {len(chosen)} reports with {engine}", type="primary"):
         bar = st.progress(0.0)
         for i, r in enumerate(chosen, 1):
-            report = ContactReport(**{k: r[k] for k in ("report_id", "constituent_name", "meeting_date", "officer", "note")})
+            report = ContactReport(**{k: r.get(k) for k in ("report_id", "constituent_id", "constituent_name", "meeting_date", "officer", "note")})
             st.session_state.queue[report.report_id] = process(report, engine=engine)
             bar.progress(i / len(chosen))
         st.success("Done. Open the Review queue tab.")
 
     st.subheader("Or paste a new note")
     with st.form("new_note"):
-        c1, c2, c3 = st.columns(3)
+        c0, c1, c2, c3 = st.columns(4)
+        cid = c0.text_input("Constituent ID (optional)", placeholder="CON-1042",
+                            help="Format CON- followed by 4 to 8 digits. Stored with the record; never sent to Claude.")
         name = c1.text_input("Constituent name (used only for redaction)")
         mdate = c2.date_input("Meeting date", value=date.today())
         officer = c3.text_input("Gift officer", value="demo.officer")
         note = st.text_area("Contact report", height=120)
         if st.form_submit_button("Extract") and note.strip():
             rid = f"NEW-{len(st.session_state.queue) + 1:03d}"
-            report = ContactReport(report_id=rid, constituent_name=name or "Unknown", meeting_date=mdate, officer=officer, note=note)
-            st.session_state.queue[rid] = process(report, engine=engine)
-            st.success(f"{rid} added to the review queue.")
+            try:
+                report = ContactReport(report_id=rid, constituent_id=cid or None, constituent_name=name or "Unknown",
+                                       meeting_date=mdate, officer=officer, note=note)
+            except ValidationError:
+                st.error("Constituent ID must look like CON-1042 (CON- followed by 4 to 8 digits).")
+            else:
+                st.session_state.queue[rid] = process(report, engine=engine)
+                st.success(f"{rid} added to the review queue.")
 
 with tab_review:
     queue = st.session_state.queue
@@ -97,14 +105,17 @@ with tab_review:
         for rid in clean:
             res = queue.pop(rid)
             r = res.report
-            store.approve(rid, r.meeting_date.isoformat(), r.officer, res.redacted_note, res.engine, res.extraction, reviewer)
+            store.approve(rid, r.meeting_date.isoformat(), r.officer, res.redacted_note, res.engine, res.extraction, reviewer,
+                          constituent_id=r.constituent_id)
         st.rerun()
 
     for rid in held + clean:
         res = queue[rid]
         x = res.extraction or ContactReportExtraction()
-        label = f"{rid} · {res.engine} · " + ("; ".join(res.review_reasons) if res.needs_review else "no issues flagged")
+        cid_label = res.report.constituent_id or "no constituent ID"
+        label = f"{rid} · {cid_label} · {res.engine} · " + ("; ".join(res.review_reasons) if res.needs_review else "no issues flagged")
         with st.expander(label, expanded=False):
+            st.markdown(f"**Constituent ID:** {res.report.constituent_id or 'not provided'}")
             st.markdown(f"**Redacted note** ({res.report.meeting_date}, {res.report.officer})")
             st.write(res.redacted_note)
             with st.form(f"f_{rid}"):
@@ -133,7 +144,8 @@ with tab_review:
                 changed = [k for k in edited.model_dump() if edited.model_dump()[k] != x.model_dump()[k]]
                 r = res.report
                 try:
-                    store.approve(rid, r.meeting_date.isoformat(), r.officer, res.redacted_note, res.engine, edited, reviewer, changed)
+                    store.approve(rid, r.meeting_date.isoformat(), r.officer, res.redacted_note, res.engine, edited, reviewer, changed,
+                                  constituent_id=r.constituent_id)
                     queue.pop(rid)
                     st.rerun()
                 except ValueError as exc:

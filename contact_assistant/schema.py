@@ -66,11 +66,25 @@ class ContactReportExtraction(BaseModel):
         return v
 
 
+CONSTITUENT_ID_PATTERN = r"^CON-\d{4,8}$"
+
+
 class ContactReport(BaseModel):
     """Raw input: one gift officer's note about one interaction."""
 
     report_id: str
+    constituent_id: str | None = Field(
+        None, pattern=CONSTITUENT_ID_PATTERN,
+        description="CRM identifier such as CON-1042. Stored with the record; never sent to an AI engine or logged.")
     constituent_name: str
     meeting_date: date
     officer: str
     note: str
+
+    @field_validator("constituent_id", mode="before")
+    @classmethod
+    def normalize_id(cls, v):
+        if v is None:
+            return None
+        v = str(v).strip().upper()
+        return v or None

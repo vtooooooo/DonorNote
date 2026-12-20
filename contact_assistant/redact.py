@@ -5,6 +5,7 @@ import re
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 PHONE = re.compile(r"(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}")
+CONSTITUENT_ID = re.compile(r"\bCON-\d{4,8}\b", re.I)
 STREET = re.compile(r"\b\d{1,5}\s+(?:[A-Z][a-z]+\s){1,3}(?:Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Drive|Dr|Boulevard|Blvd)\b\.?")
 
 
@@ -17,6 +18,7 @@ def redact(text: str, names: list[str] | None = None) -> str:
     out = EMAIL.sub("[EMAIL]", text)
     out = PHONE.sub("[PHONE]", out)
     out = STREET.sub("[ADDRESS]", out)
+    out = CONSTITUENT_ID.sub("[CONSTITUENT_ID]", out)  # the ID travels in its own field, never in the text
     for name in names or []:
         parts = [name] + [p for p in name.split() if len(p) >= 3]
         for part in sorted(set(parts), key=len, reverse=True):

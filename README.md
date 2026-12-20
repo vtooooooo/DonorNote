@@ -21,6 +21,11 @@ show how an advancement systems team could add AI to this workflow **responsibly
 
 - **Privacy first.** Names, emails, phone numbers and street addresses are redacted *before* any engine
   sees the text, so nothing identifying is sent to an API.
+- **Constituent ID, kept apart.** An optional CRM identifier (format `CON-` plus 4 to 8 digits; all IDs
+  in this repo are synthetic) travels in its own validated field. It is stored on the record, shown to
+  reviewers, exported to CSV and synced to Airtable. It is never put in the text sent to an AI engine
+  and never written to logs or the audit log. If an officer types an ID into the note itself, it is
+  redacted there.
 - **Validated output.** Every engine must return the same Pydantic schema with controlled vocabularies.
   Invalid output is never saved.
 - **Human oversight.** Records are held for review when confidence is low, the note is sensitive
@@ -38,6 +43,7 @@ It has **not** been run in production or used with real constituent data.
 flowchart LR
     subgraph App["Streamlit app (Docker container)"]
         A[Gift officer note] --> B[Redact PII]
+        ID[Constituent ID<br/>e.g. CON-1042] -.->|separate field,<br/>never sent to AI| H
         B --> C{Engine}
         C -->|default, free| D[Rules engine]
         C -->|optional, API key| E[Claude API<br/>structured output]
@@ -98,7 +104,7 @@ key to a public demo.
 | `AIRTABLE_TOKEN`, `AIRTABLE_BASE_ID`, `AIRTABLE_TABLE` | Adds a "Sync to Airtable" button and `python -m contact_assistant.airtable_sync`. |
 | `REVIEW_THRESHOLD`, `LOG_LEVEL`, `LOG_JSON` | Review policy and logging |
 
-For Airtable, create a table named `Contact Reports` with these fields: Report ID (text), Meeting Date
+For Airtable, create a table named `Contact Reports` with these fields: Report ID (text), Constituent ID (text), Meeting Date
 (date), Gift Officer (text), Interests (multiple select), School (single select), Class Year (number),
 Sentiment, Gift Signal and Next Step (single select), Follow-up Date (date), Sensitive (checkbox),
 Summary (long text), Approved By (text), Engine (text).
@@ -106,7 +112,7 @@ Summary (long text), Approved By (text), Engine (text).
 ## What has been verified
 
 **Verified in development:**
-- 34 tests pass (33 when no Postgres is available). They cover redaction, dates, rules, schema validation, config, the logging privacy
+- 41 tests pass (40 when no Postgres is available). They cover redaction, dates, rules, schema validation, config, the logging privacy
   check, the Claude engine with a mocked client, and the Airtable client against a mocked HTTP API
   (request shape, batching, retries, no retry on 4xx, idempotency). They also run the Store against
   both SQLite and a real Postgres 16 instance, plus a headless UI test.
