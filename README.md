@@ -58,41 +58,10 @@ or the note mentions a follow-up or a gift but the matching field came back empt
 
 ## Database design
 
-```mermaid
-erDiagram
-    contact_reports ||--o{ audit_log : "report_id"
-    contact_reports {
-        string report_id PK
-        string constituent_id "optional, CON-1042"
-        string meeting_date
-        string officer
-        text   redacted_note "never the raw note"
-        string interests
-        string school
-        int    class_year
-        string sentiment
-        string gift_signal
-        string next_step
-        string follow_up_date
-        bool   sensitive
-        text   summary
-        string engine "rules or claude"
-        string approved_by
-        string approved_at
-        string airtable_record_id
-    }
-    audit_log {
-        int    id PK
-        string at
-        string report_id
-        string reviewer
-        string action "approved, rejected, synced"
-        text   detail "which fields were edited"
-    }
-```
+![Database design: contact_reports table linked by report_id to an append-only audit_log table, protected by database triggers](docs/database-design.png)
 
 - **contact_reports** holds only approved records, and only the redacted note text.
-- **audit_log** records every approval, edit, rejection and sync, linked by `report_id`. It is
+- **audit_log** records every approval (with any fields the reviewer edited), rejection and Airtable sync, linked by `report_id`. It is
   **append-only**: database triggers on both SQLite and Postgres block any update or delete, even from
   direct SQL.
 - Existing databases are upgraded automatically on startup when a column is added.
