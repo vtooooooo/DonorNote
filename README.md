@@ -106,7 +106,7 @@ Summary (long text), Approved By (text), Engine (text).
 ## What has been verified
 
 **Verified in development:**
-- 29 tests pass. They cover redaction, dates, rules, schema validation, config, the logging privacy
+- 34 tests pass (33 when no Postgres is available). They cover redaction, dates, rules, schema validation, config, the logging privacy
   check, the Claude engine with a mocked client, and the Airtable client against a mocked HTTP API
   (request shape, batching, retries, no retry on 4xx, idempotency). They also run the Store against
   both SQLite and a real Postgres 16 instance, plus a headless UI test.
@@ -150,6 +150,7 @@ The gold labels were written by hand. The dataset has three splits:
 | Sentiment accuracy | 95% | 90% | 17% |
 | Interests F1 | 1.00 | 0.98 | 0.40 |
 | Sensitive-note recall | 100% | 100% | 33% |
+| Routed to human review | 15 | 16 | 12 |
 | Errors that skipped human review | 0 | 0 | 0 |
 
 **What this shows:** Keyword rules are nearly perfect on phrasing they were written for, and they break
@@ -170,6 +171,11 @@ records went to review. With rules alone, the reviewer does most of the work on 
 | Routed to human review | 14 | 14 | 10 |
 | Errors that skipped human review | 0 | 0 | **2** |
 
+> **Note:** These Claude numbers come from a run made *before* the 2026-12-20 review-policy update
+> described below. That update added a `mentoring` interest, which relabeled one dev note, and new
+> cue-gap review rules that apply to both engines. The Claude dev interests score and every Claude
+> "routed to review" and "skipped review" count may differ on a re-run. They have not been re-measured.
+
 One run of all 52 notes made 52 API calls, used 102,483 input and 7,280 output tokens, and took 91
 seconds. It cost about **$0.55** in API credit (measured from the account balance).
 
@@ -186,6 +192,22 @@ seconds. It cost about **$0.55** in API credit (measured from the account balanc
 A sensible next step would be to tighten the review rules for Claude mode, for example by always
 reviewing gift signals and sensitive flags, or by combining both engines and flagging disagreements.
 This has not been built or measured.
+
+## Change log: stricter review (2026-12-20)
+
+A note typed into the live app ("...may revisit a gift next spring. Follow up in March.") came
+back from the rules engine with an empty gift signal, next step and follow-up date, and **no review
+flag**. That is the worst failure for this tool: a wrong record that looks clean. The fixes:
+
+- **Cue-gap review rules (all engines):** if a note contains follow-up language, gift language
+  (gift, give, donate, pledge, revisit) or vague timing ("next spring") but the matching field is
+  empty, the record goes to a person.
+- **New rules:** "follow up in March" resolves to the 1st of that month, there is a new `mentoring`
+  interest, and soft phrases like "may revisit a gift" count as exploratory.
+- These were written from the live note and the dev split only. No rule was tuned on the test or
+  hard notes. On a re-run, field accuracy was unchanged on every split, and review load rose
+  (dev 13 to 15, test 15 to 16, hard stayed at 12). The live note has a regression test in
+  `tests/test_cue_gaps.py`.
 
 ## Limitations
 

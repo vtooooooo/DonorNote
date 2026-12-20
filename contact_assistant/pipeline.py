@@ -66,7 +66,10 @@ def process(report: ContactReport, engine: str = "rules", claude=None) -> Result
     except Exception as exc:  # API outages etc. become review items, never crashes
         error = f"{type(exc).__name__}: {str(exc).splitlines()[0] if str(exc) else ''}"
         log.exception("extraction error", extra={"report_id": report.report_id, "engine": engine})
-    result = Result(report, redacted, engine, extraction, review_reasons(extraction, error), error)
+    reasons = review_reasons(extraction, error)
+    if extraction is not None:  # applies to every engine: cue present but field empty -> a person checks it
+        reasons += [g for g in rules_engine.cue_gaps(redacted, extraction) if g not in reasons]
+    result = Result(report, redacted, engine, extraction, reasons, error)
     log.info("report processed", extra={
         "report_id": report.report_id, "engine": engine, "needs_review": result.needs_review,
         "review_reasons": len(result.review_reasons), "confidence": extraction.confidence if extraction else None,

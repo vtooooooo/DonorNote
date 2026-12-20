@@ -15,10 +15,13 @@ ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 SLASH = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")
 RELATIVE = re.compile(r"\b(?:in|within)\s+(a|an|one|two|three|four|five|six|\d+)\s+(day|week|month)s?\b", re.I)
 NEXT_WEEK = re.compile(r"\bnext week\b", re.I)
+# "follow up in March": month name with no day, only after a follow-up verb. Resolves to the 1st.
+MONTH_ONLY = re.compile(r"\b(?:follow[- ]?up|check in|touch base|reconnect|call|meet|visit)\w*\b[^.]{0,30}?\b(?:in|by|during|early|mid|late)\s+(?:-\s*)?("
+                        + "|".join(m.lower() for m in calendar.month_name if m) + r")\b(?!\s+\d)", re.I)
 BY_WEEKDAY = re.compile(r"\b(?:by|on|this|next)\s+(" + "|".join(WEEKDAYS) + r")\b", re.I)
 
 # Patterns that are dates but describe the past or are too vague to schedule ("next month").
-ALL_PATTERNS = (MONTH_DAY, ISO, SLASH, RELATIVE, NEXT_WEEK, BY_WEEKDAY)
+ALL_PATTERNS = (MONTH_DAY, ISO, SLASH, RELATIVE, NEXT_WEEK, BY_WEEKDAY, MONTH_ONLY)
 
 
 def add_months(d: date, n: int) -> date:
@@ -51,6 +54,10 @@ def _resolve(match: re.Match, pattern: re.Pattern, base: date) -> date | None:
             return add_months(base, n)
         if pattern is NEXT_WEEK:
             return base + timedelta(days=7)
+        if pattern is MONTH_ONLY:
+            month = MONTHS[match.group(1).lower()]
+            year = base.year if month > base.month else base.year + 1
+            return date(year, month, 1)
         if pattern is BY_WEEKDAY:
             target = WEEKDAYS[match.group(1).lower()]
             ahead = (target - base.weekday()) % 7 or 7

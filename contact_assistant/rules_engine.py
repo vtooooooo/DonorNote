@@ -23,6 +23,7 @@ INTEREST_CUES = {
     "entrepreneurship": [r"entrepreneur", r"start-?up", r"venture", r"founders?\b", r"Tsai CITY", r"accelerator"],
     "library": [r"librar(?:y|ies)", r"Beinecke", r"rare books", r"Sterling"],
     "reunion_events": [r"reunion", r"homecoming"],
+    "mentoring": [r"mentor", r"career advice", r"advis(?:e|ing) students"],
 }
 NEGATION = re.compile(r"\b(?:not|no longer|never|isn't|aren't)\b(?:\W+\w+){0,4}\W*$", re.I)
 
@@ -43,7 +44,9 @@ DECLINED = [r"will not be giving", r"not (?:going|planning) to give", r"does not
 READY = [r"(?<!not )ready to (?:make|give|commit|lead|pledge)", r"asked (?:us )?(?:for|to (?:send|put together)) (?:a |an )?(?:written |formal )?(?:\w+ )?(?:proposal|pledge)",
          r"committed", r"pledge form", r"make a gift [\w ]*now", r"wants? to (?:fund|endow)", r"asked for the link"]
 EXPLORATORY = [r"open to", r"possibl[ey]", r"maybe", r"might (?:consider|revisit)", r"exploring", r"undecided",
-               r"talk about a gift", r"not ready to commit yet", r"follow-up meeting in the fall", r"asked about endowed"]
+               r"talk about a gift", r"not ready to commit yet", r"follow-up meeting in the fall", r"asked about endowed",
+               r"(?:may|might|could) (?:revisit|reconsider|consider|think about) (?:a |her |his |their |making a )?(?:gift|giving|pledge)",
+               r"revisit (?:a |her |his |their )?(?:gift|giving)"]
 
 NO_CONTACT = [r"do not contact", r"stop calling", r"not reach out", r"no outreach", r"no next step", r"only contact"]
 STEP_CUES = [  # checked in this priority order inside one sentence
@@ -150,3 +153,27 @@ def extract(note: str, meeting_date: date) -> ContactReportExtraction:
         summary=summary,
         confidence=confidence,
     )
+
+
+# --- cue-gap checks -----------------------------------------------------------------------
+# Language that *should* have produced a value. If the cue is present but the field came back
+# empty, the record is sent to a person instead of being trusted.
+FOLLOW_UP_CUES = [r"follow[- ]?up", r"check in", r"touch base", r"reconnect", r"circle back"]
+GIFT_CUES = [r"\bgift", r"\bgiv(?:e|ing)\b", r"donat", r"pledge", r"revisit"]
+VAGUE_TIMING = [r"\bnext (?:spring|summer|fall|autumn|winter|year|month|semester)\b",
+                r"\bin the (?:spring|summer|fall|autumn|winter)\b", r"\bafter the (?:spring|summer|fall|holidays)\b",
+                r"\blater (?:this|in the) year\b"]
+
+
+def cue_gaps(note: str, x: ContactReportExtraction) -> list[str]:
+    gaps = []
+    follow_cue = _any(FOLLOW_UP_CUES, note)
+    if follow_cue and x.follow_up_date is None:
+        gaps.append("follow-up mentioned but no date was extracted")
+    if follow_cue and x.next_step == "none" and not _any(NO_CONTACT, note):
+        gaps.append("follow-up mentioned but no next step was extracted")
+    if _any(GIFT_CUES, note) and x.gift_signal == "none":
+        gaps.append("gift language found but no gift signal was set")
+    if _any(VAGUE_TIMING, note) and x.follow_up_date is None:
+        gaps.append("vague timing (e.g. 'next spring'): set a date")
+    return gaps

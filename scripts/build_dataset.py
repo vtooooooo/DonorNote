@@ -59,7 +59,7 @@ add("Grace Liu", "2026-03-17", "K. Brennan",
     ["medicine_health", "research"], "Yale College", 2001, "positive", "none", "stewardship_call", None, True)
 add("Marcus Johnson", "2026-03-18", "J. Alvarez",
     "Marcus Johnson, School of Engineering & Applied Science 2011, runs a startup and wants to mentor student founders. Wants to talk about a gift to the venture fund. Agreed to meet again on 4/8/2026.",
-    ["entrepreneurship"], "School of Engineering & Applied Science", 2011, "positive", "exploratory", "meeting", "2026-04-08", False)
+    ["entrepreneurship", "mentoring"], "School of Engineering & Applied Science", 2011, "positive", "exploratory", "meeting", "2026-04-08", False)
 add("Olivia Hart", "2026-03-19", "M. Osei",
     "Olivia Hart (School of Music 1999) loves the summer chamber music festival and the arts on campus generally. Not ready to give; just wants to stay connected. Will add her to the concert series mailing and invite her to the spring concert.",
     ["arts"], "School of Music", 1999, "positive", "none", "event_invite", None, False)

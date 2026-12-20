@@ -18,6 +18,7 @@ INTERESTS = (
     "entrepreneurship",
     "library",
     "reunion_events",
+    "mentoring",
 )
 SCHOOLS = (
     "Yale College",

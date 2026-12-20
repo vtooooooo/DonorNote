@@ -16,7 +16,7 @@
       },
       "interests_f1": 1.0,
       "reports_fully_correct": 19,
-      "routed_to_human_review": 13,
+      "routed_to_human_review": 15,
       "sensitive_recall": 1.0,
       "errors_that_skipped_review": 0,
       "extraction_failures": 0
@@ -35,7 +35,7 @@
       },
       "interests_f1": 0.977,
       "reports_fully_correct": 17,
-      "routed_to_human_review": 15,
+      "routed_to_human_review": 16,
       "sensitive_recall": 1.0,
       "errors_that_skipped_review": 0,
       "extraction_failures": 0
