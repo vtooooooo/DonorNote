@@ -1,7 +1,6 @@
 {
   "engine": "rules",
   "data": "synthetic (see data/README.md)",
-  "seconds": 0.0,
   "splits": {
     "dev": {
       "reports": 20,

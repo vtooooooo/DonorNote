@@ -6,14 +6,15 @@ All bundled data is synthetic.
 from __future__ import annotations
 
 import json
-import os
 from datetime import date
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
-from contact_assistant.claude_engine import is_available as claude_available
+from contact_assistant.airtable_sync import AirtableSyncError, sync_unsynced
+from contact_assistant.config import load_settings
+from contact_assistant.logging_setup import configure_logging
 from contact_assistant.pipeline import process
 from contact_assistant.schema import INTERESTS, SCHOOLS, ContactReport, ContactReportExtraction
 from contact_assistant.store import Store
@@ -24,12 +25,16 @@ DATA = ROOT / "data" / "synthetic_contact_reports.jsonl"
 st.set_page_config(page_title="Advancement Contact Report Assistant", layout="wide")
 
 
+settings = load_settings()
+configure_logging(settings.log_level, settings.log_json)
+
+
 @st.cache_resource
-def get_store() -> Store:
-    return Store(os.environ.get("CONTACT_DB", ROOT / "contact_reports.db"))
+def get_store(url: str) -> Store:
+    return Store(url)
 
 
-store = get_store()
+store = get_store(settings.database_url)
 st.session_state.setdefault("queue", {})  # report_id -> Result
 
 st.title("Advancement Contact Report Assistant")
@@ -38,11 +43,12 @@ st.caption("Turns gift-officer notes into structured, reviewed records. **All da
 
 with st.sidebar:
     st.header("Settings")
-    engines = ["rules"] + (["claude"] if claude_available() else [])
+    engines = ["rules"] + (["claude"] if settings.claude_enabled else [])
     engine = st.radio("Extraction engine", engines,
                       format_func=lambda e: "Rules (free, offline)" if e == "rules" else "Claude (API key detected)")
-    if not claude_available():
+    if not settings.claude_enabled:
         st.info("Claude mode is off. Set ANTHROPIC_API_KEY before launching to enable it.")
+    st.caption(f"Storage: **{store.backend}** · Airtable sync: **{'on' if settings.airtable_enabled else 'off'}**")
     reviewer = st.text_input("Reviewer name", value="demo.reviewer")
     st.divider()
     st.markdown("**Review rules**: a record is held when confidence < 0.70, the note is sensitive, "
@@ -142,6 +148,16 @@ with tab_saved:
     if recs:
         st.dataframe(pd.DataFrame(recs), width="stretch", hide_index=True)
         st.download_button("Download CSV", store.export_csv(), "approved_contact_reports.csv", "text/csv")
+        if settings.airtable_enabled:
+            pending = len(store.unsynced())
+            if st.button(f"Sync {pending} new records to Airtable", disabled=pending == 0):
+                try:
+                    n = sync_unsynced(store, settings)
+                    st.success(f"Synced {n} records to Airtable.")
+                except AirtableSyncError as exc:
+                    st.error(str(exc))
+        else:
+            st.caption("Airtable sync is off. Set AIRTABLE_TOKEN and AIRTABLE_BASE_ID to enable it.")
     st.subheader("Audit log (append-only)")
     st.dataframe(pd.DataFrame(store.audit()), width="stretch", hide_index=True)
 

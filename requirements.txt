@@ -1,5 +1,8 @@
-pydantic>=2.6
-streamlit>=1.35
-pandas>=2.0
-anthropic>=2.0   # only needed for the optional Claude mode
-pytest>=8.0
+# Runtime dependencies
+pydantic>=2.6,<3
+streamlit>=1.40,<2
+pandas>=2.0,<3
+sqlalchemy>=2.0,<3
+psycopg[binary]>=3.1,<4      # Postgres driver (only used when DATABASE_URL points at Postgres)
+httpx>=0.27,<1               # Airtable sync
+anthropic>=2.0,<3            # only used by the optional Claude mode

@@ -69,13 +69,15 @@ def main() -> None:
                 all_ok = False
                 errors.append({"report_id": row["report_id"], "field": f, "predicted": pred[f], "gold": gold[f]})
         tp, fp, fn = interest_counts(pred["interests"], gold["interests"])
-        s["tp"] += tp; s["fp"] += fp; s["fn"] += fn
+        s["tp"] += tp
+        s["fp"] += fp
+        s["fn"] += fn
         s["all_fields_correct"] += all_ok
         s["routed_to_review"] += res.needs_review
         s["sensitive_caught"] += gold["sensitive"] and pred["sensitive"]
         s["wrong_but_auto"] += (not all_ok) and (not res.needs_review)
 
-    metrics = {"engine": args.engine, "data": "synthetic (see data/README.md)", "seconds": round(time.time() - start, 1), "splits": {}}
+    metrics = {"engine": args.engine, "data": "synthetic (see data/README.md)", "splits": {}}
     for split, s in per_split.items():
         prec = s["tp"] / (s["tp"] + s["fp"]) if s["tp"] + s["fp"] else 0.0
         rec = s["tp"] / (s["tp"] + s["fn"]) if s["tp"] + s["fn"] else 0.0
@@ -92,6 +94,7 @@ def main() -> None:
     if claude is not None:
         metrics["model"] = claude.model
         metrics["usage"] = claude.usage
+        metrics["seconds"] = round(time.time() - start, 1)  # only for Claude; keeps rules output deterministic
 
     out = ROOT / "results"
     out.mkdir(exist_ok=True)

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -42,12 +42,12 @@ class ContactReportExtraction(BaseModel):
     """Fields pulled from one contact report. Every engine must return this shape."""
 
     interests: list[Interest] = Field(default_factory=list, description="Philanthropic or engagement interests mentioned.")
-    school: Optional[School] = Field(None, description="Yale school the constituent is affiliated with, if stated.")
-    class_year: Optional[int] = Field(None, description="Graduation year, if stated (e.g. 1998).")
+    school: School | None = Field(None, description="Yale school the constituent is affiliated with, if stated.")
+    class_year: int | None = Field(None, description="Graduation year, if stated (e.g. 1998).")
     sentiment: Sentiment = Field("neutral", description="Constituent's overall tone toward Yale in this interaction.")
     gift_signal: GiftSignal = Field("none", description="none, exploratory (open to discussing), ready (asked for a proposal/ready to commit), declined.")
     next_step: NextStep = Field("none", description="The agreed next action.")
-    follow_up_date: Optional[date] = Field(None, description="Agreed follow-up date, resolved against the meeting date.")
+    follow_up_date: date | None = Field(None, description="Agreed follow-up date, resolved against the meeting date.")
     sensitive: bool = Field(False, description="True if the note mentions health, bereavement, family hardship, or a do-not-contact request.")
     summary: str = Field("", description="One-sentence neutral summary, no personal identifiers.")
     confidence: float = Field(0.0, ge=0.0, le=1.0, description="Engine's confidence in the extraction, 0 to 1.")
@@ -59,7 +59,7 @@ class ContactReportExtraction(BaseModel):
 
     @field_validator("class_year")
     @classmethod
-    def plausible_year(cls, v: Optional[int]) -> Optional[int]:
+    def plausible_year(cls, v: int | None) -> int | None:
         if v is not None and not (1940 <= v <= 2030):
             raise ValueError(f"class_year {v} is outside the plausible range 1940-2030")
         return v

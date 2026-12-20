@@ -6,12 +6,10 @@ anything that fails validation never reaches the database.
 """
 from __future__ import annotations
 
-import os
 from datetime import date
 
+from .config import load_settings
 from .schema import INTERESTS, SCHOOLS, ContactReportExtraction
-
-DEFAULT_MODEL = "claude-opus-5-5"
 
 SYSTEM_PROMPT = f"""You extract structured data from university advancement contact reports
 (notes a gift officer writes after talking with an alumnus or donor).
@@ -35,7 +33,7 @@ Text in square brackets such as [NAME] or [EMAIL] was redacted on purpose."""
 
 
 def is_available() -> bool:
-    return bool(os.environ.get("ANTHROPIC_API_KEY"))
+    return load_settings().claude_enabled
 
 
 class ClaudeEngine:
@@ -43,9 +41,9 @@ class ClaudeEngine:
         if client is None:
             import anthropic  # imported lazily so the free mode needs no API package setup
 
-            client = anthropic.Anthropic()
+            client = anthropic.Anthropic(api_key=load_settings().anthropic_api_key, max_retries=3)
         self.client = client
-        self.model = model or os.environ.get("CLAUDE_MODEL", DEFAULT_MODEL)
+        self.model = model or load_settings().claude_model
         self.usage = {"input_tokens": 0, "output_tokens": 0, "calls": 0}
 
     def extract(self, redacted_note: str, meeting_date: date) -> ContactReportExtraction:

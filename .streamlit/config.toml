@@ -1,0 +1,8 @@
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+primaryColor = "#00356b"   # a deep blue; no university logos or branding are used

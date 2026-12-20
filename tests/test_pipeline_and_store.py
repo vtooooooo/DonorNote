@@ -1,3 +1,4 @@
+import os
 from datetime import date
 from types import SimpleNamespace
 
@@ -35,16 +36,38 @@ def test_schema_rejects_bad_values():
         ContactReportExtraction(class_year=1800)
 
 
-def test_store_approve_reject_and_append_only_audit(tmp_path):
-    s = Store(tmp_path / "t.db")
+BACKENDS = ["sqlite"] + (["postgres"] if os.environ.get("TEST_DATABASE_URL") else [])
+
+
+@pytest.fixture(params=BACKENDS)
+def store(request, tmp_path):
+    if request.param == "sqlite":
+        return Store(f"sqlite:///{tmp_path / 't.db'}")
+    from sqlalchemy import text
+    s = Store(os.environ["TEST_DATABASE_URL"])
+    with s.engine.begin() as conn:  # fresh tables for each test
+        conn.execute(text("DROP TABLE IF EXISTS contact_reports, audit_log CASCADE"))
+    return Store(os.environ["TEST_DATABASE_URL"])
+
+
+def test_store_approve_reject_and_append_only_audit(store):
+    s = store
     res = process(REPORT)
     s.approve("T-1", "2026-03-02", "tester", res.redacted_note, "rules", res.extraction, "rev", ["summary"])
     s.reject("T-2", "rev", "duplicate")
     assert len(s.records()) == 1 and "Jane" not in s.records()[0]["redacted_note"]
     assert [a["action"] for a in s.audit()] == ["approved", "rejected"]
-    assert "report_id" in s.export_csv()
+    assert "report_id" in s.export_csv() and s.ping()
+    # re-approving the same report updates it in place (upsert), and is audited again
+    s.approve("T-1", "2026-03-02", "tester", res.redacted_note, "rules", res.extraction, "rev2")
+    assert len(s.records()) == 1 and s.records()[0]["approved_by"] == "rev2"
+    from sqlalchemy import text
     with pytest.raises(Exception, match="append-only"):
-        s.conn.execute("DELETE FROM audit_log")
+        with s.engine.begin() as conn:
+            conn.execute(text("DELETE FROM audit_log"))
+    with pytest.raises(Exception, match="append-only"):
+        with s.engine.begin() as conn:
+            conn.execute(text("UPDATE audit_log SET reviewer = 'x'"))
 
 
 class FakeMessages:

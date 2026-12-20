@@ -4,3 +4,6 @@ __pycache__/
 *.db
 .venv/
 .streamlit/secrets.toml
+.ruff_cache/
+.pytest_cache/
+var/

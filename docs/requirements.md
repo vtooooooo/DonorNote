@@ -23,12 +23,16 @@
 | FR-7 | Let a reviewer edit any field, then approve or reject. Re-validate edits before saving. | `app.py`, `store.py` | `test_app.py` |
 | FR-8 | Log approvals, edits and rejections to an append-only audit log. | `store.py` | `test_store_approve_reject_and_append_only_audit` |
 | FR-9 | Export approved records to CSV. | `store.py`, `app.py` | `test_store_approve_reject_and_append_only_audit` |
-| FR-10 | Enable the Claude engine only when an API key is present. Never store the key in the repo. | `claude_engine.py`, `.gitignore` | `test_app.py` (runs with no key) |
+| FR-10 | Enable the Claude engine only when an API key is present. Never store the key in the repo. | `config.py`, `claude_engine.py`, `.gitignore` | `test_config_logging.py`, `test_app.py` |
+| FR-11 | Store records in SQLite or Postgres, chosen by `DATABASE_URL`, with the same append-only audit guarantees on both. | `store.py` | `test_store_approve_reject_and_append_only_audit[sqlite/postgres]` |
+| FR-12 | Optionally upsert approved records to Airtable, retrying rate limits and server errors without creating duplicates. | `airtable_sync.py` | `test_airtable.py` (mocked HTTP), live test pending |
+| FR-13 | Emit structured JSON logs that contain no note text or personal data. | `logging_setup.py`, `pipeline.py` | `test_logs_are_json_and_contain_no_note_text` |
 
 ## Non-functional requirements
 
 - **Security and privacy:** Only redacted text is stored or sent to an API. `.env` and Streamlit secrets are git-ignored.
 - **Reliability:** Engine errors and refusals never crash the app. They become review items.
+- **Operability:** Configuration comes only from environment variables. The container runs as a non-root user with a health check. CI runs lint, tests against Postgres, and a Docker smoke test.
 - **Maintainability:** Both engines share one schema, so adding an engine (for example a local model) does not touch the UI or the database.
 
 ## Test plan
