@@ -1,6 +1,8 @@
 # Local production-style stack: the app plus Postgres.
 #   cp .env.example .env   # optional: add API keys there, never commit it
 #   docker compose up --build
+name: donornote
+
 services:
   db:
     image: postgres:16-alpine
@@ -18,6 +20,7 @@ services:
 
   app:
     build: .
+    image: donornote:latest
     ports:
       - "8501:8501"
     env_file:

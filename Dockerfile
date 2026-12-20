@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
 FROM python:3.12-slim AS base
+LABEL org.opencontainers.image.title="DonorNote" \
+      org.opencontainers.image.description="Advancement Contact Report Assistant (synthetic data demo)"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

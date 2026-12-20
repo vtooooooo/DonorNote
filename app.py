@@ -22,7 +22,7 @@ from contact_assistant.store import Store
 ROOT = Path(__file__).parent
 DATA = ROOT / "data" / "synthetic_contact_reports.jsonl"
 
-st.set_page_config(page_title="Advancement Contact Report Assistant", layout="wide")
+st.set_page_config(page_title="DonorNote · Advancement Contact Report Assistant", layout="wide")
 
 
 settings = load_settings()
@@ -37,7 +37,8 @@ def get_store(url: str) -> Store:
 store = get_store(settings.database_url)
 st.session_state.setdefault("queue", {})  # report_id -> Result
 
-st.title("Advancement Contact Report Assistant")
+st.title("DonorNote")
+st.subheader("Advancement Contact Report Assistant")
 st.caption("Turns gift-officer notes into structured, reviewed records. **All data shown is synthetic.** "
            "Names, emails, phone numbers and addresses are redacted before extraction.")
 

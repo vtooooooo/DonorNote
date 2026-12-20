@@ -1,8 +1,10 @@
-# Advancement Contact Report Assistant
+# DonorNote
 
-[![CI](https://github.com/vtooooooo/advancement-contact-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/vtooooooo/advancement-contact-assistant/actions/workflows/ci.yml)
+**Advancement Contact Report Assistant**
 
-A small, production-style AI-enabled business application for a university advancement office. Gift officers write
+[![CI](https://github.com/vtooooooo/donornote/actions/workflows/ci.yml/badge.svg)](https://github.com/vtooooooo/donornote/actions/workflows/ci.yml)
+
+DonorNote is a small, production-style AI-enabled business application for a university advancement office. Gift officers write
 free-text **contact reports** after they talk with alumni and donors. This tool turns each note into a
 structured, validated record (interests, school, class year, sentiment, gift signal, next step,
 follow-up date, sensitivity flag). It holds anything risky for a **human reviewer**, and saves only
