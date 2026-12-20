@@ -115,7 +115,6 @@ Summary (long text), Approved By (text), Engine (text).
   check reports healthy, and a record processed inside the container was saved to Postgres.
 - The GitHub Actions workflow passed on its first run: lint, tests on Python 3.11, 3.12 and 3.13
   against Postgres, and the Docker build and health check.
-
 - The Claude engine ran against the real API on all 52 notes (results below).
 
 **Not yet tested** (see the checklist below): the live Airtable sync against a real base and the
