@@ -1,8 +1,8 @@
-# DonorNote
+# DonorNote 
 
-**Advancement Contact Report Assistant**
+**[Website Link](https://donornote.streamlit.app/)**
 
-[![CI](https://github.com/vtooooooo/DonorNote/actions/workflows/ci.yml/badge.svg)](https://github.com/vtooooooo/DonorNote/actions/workflows/ci.yml)
+[![CI](https://github.com/vtooooooo/DonorNote/actions/workflows/ci.yml/badge.svg)](https://github.com/vtooooooo/DonorNote/actions/workflows/ci.yml) 
 
 DonorNote turns a gift officer's free-text notes about alumni and donors into clean, structured
 records. It removes personal details before any AI sees the text, and it lets a person approve every
